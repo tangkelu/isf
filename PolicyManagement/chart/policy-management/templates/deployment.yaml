@@ -6,11 +6,11 @@ apiVersion: extensions/v1beta1
 kind: Deployment
 metadata:
   name: {{ template "policy-management.server" . }}
-  namespace: {{ .Values.namespace }}
+  namespace: {{ .Release.Namespace }}
   labels:
     app: {{ template "policy-management.server" . }}
 spec:
-  replicas: {{ .Values.replicaCount }}
+  replicas: {{ include "mergedGlobalValues.replicaCount" . }}
   selector:
     matchLabels:
       app: {{ template "policy-management.server" . }}
@@ -36,13 +36,13 @@ spec:
       affinity:
         podAntiAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
-          - labelSelector:
-              matchExpressions:
-              - key: app
-                operator: In
-                values:
-                - {{ template "policy-management.server" . }}
-            topologyKey: "kubernetes.io/hostname"
+            - labelSelector:
+                matchExpressions:
+                  - key: app
+                    operator: In
+                    values:
+                      - {{ template "policy-management.server" . }}
+              topologyKey: "kubernetes.io/hostname"
       {{- if .Values.service.hostNetwork }}
       affinity:
         podAntiAffinity:
@@ -61,7 +61,7 @@ spec:
         - name: policy-management
           securityContext:
             readOnlyRootFilesystem: true
-          image: {{ .Values.image.registry }}/{{ .Values.image.service.repository }}:{{ .Values.image.service.tag }}
+          image: "{{- $imageRegistry := include "mergedGlobalValues.imageRegistry" . -}}{{- if $imageRegistry -}}{{ printf "%s/%s:%s" $imageRegistry .Values.image.service.repository .Values.image.service.tag }}{{- else -}}{{ printf "%s:%s" .Values.image.service.repository .Values.image.service.tag }}{{- end -}}"
           imagePullPolicy: {{ .Values.image.service.pullPolicy }}
           ports:
             - name: http
@@ -119,7 +119,7 @@ spec:
             - secretRef:
                 name: {{ template "policy-management.server" . }}
           volumeMounts:
-            - name: {{ .Release.Name }}
+            - name: {{ template "policy-management.server" . }}
               mountPath: /sysvol/conf
             - name: tmp-volume
               mountPath: /tmp
@@ -131,9 +131,9 @@ spec:
               cpu: {{ .Values.resources.limits.cpu }}
               memory: {{ .Values.resources.limits.memory }}
       volumes:
-        - name: {{ .Release.Name }}
+        - name: {{ template "policy-management.server" . }}
           configMap:
-            name: {{ .Release.Name }}
+            name: {{ template "policy-management.server" . }}
             items:
             - key: mq_config.yaml
               path: mq_config.yaml

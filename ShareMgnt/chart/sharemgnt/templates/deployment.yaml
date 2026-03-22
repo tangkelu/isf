@@ -5,13 +5,13 @@ apiVersion: extensions/v1beta1
 {{- end }}
 kind: Deployment
 metadata:
-  name: {{ .Release.Name }}
-  namespace: {{ .Values.namespace }}
+  name: {{ .Chart.Name }}
+  namespace: {{ .Release.Namespace }}
 spec:
   selector:
     matchLabels:
-      app: {{ .Release.Name }}
-  replicas: {{ .Values.replicaCount }}
+      app: {{ .Chart.Name }}
+  replicas: {{ include "mergedGlobalValues.replicaCount" . }}
   strategy:
     rollingUpdate:
       maxSurge: 0
@@ -22,7 +22,7 @@ spec:
       annotations:
         checksum/configmap: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
       labels:
-        app: {{ .Release.Name }}
+        app: {{ .Chart.Name }}
     spec:
       {{- with .Values.securityContext }}
       securityContext:
@@ -35,16 +35,16 @@ spec:
       affinity:
         podAntiAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
-          - labelSelector:
-              matchExpressions:
-              - key: app
-                operator: In
-                values:
-                - {{ .Release.Name }}
-            topologyKey: "kubernetes.io/hostname"
+            - labelSelector:
+                matchExpressions:
+                  - key: app
+                    operator: In
+                    values:
+                      - {{ .Chart.Name }}
+              topologyKey: "kubernetes.io/hostname"
       containers:
-        - name: {{ .Release.Name }}
-          image: {{ .Values.image.registry }}/{{ .Values.image.service.repository }}:{{ .Values.image.service.tag }}
+        - name: {{ .Chart.Name }}
+          image: "{{- $imageRegistry := include "mergedGlobalValues.imageRegistry" . -}}{{- if $imageRegistry -}}{{ printf "%s/%s:%s" $imageRegistry .Values.image.service.repository .Values.image.service.tag }}{{- else -}}{{ printf "%s:%s" .Values.image.service.repository .Values.image.service.tag }}{{- end -}}"
           imagePullPolicy: {{ .Values.image.service.pullPolicy }}
           env:
             {{- if .Values.service.logger}}
@@ -73,9 +73,9 @@ spec:
                 value: /sysvol/conf/service_conf/
           envFrom:
             - configMapRef:
-                name: {{ .Release.Name }}-conf
+                name: {{ .Chart.Name }}-conf
             - secretRef:
-                name: {{ .Release.Name }}-secret
+                name: {{ .Chart.Name }}-secret
           ports:
             - name: port
               containerPort: {{ .Values.service.port }}
@@ -112,9 +112,9 @@ spec:
               mountPath: /sysvol/conf/tds/lib/
             - name: ou
               mountPath: /sysvol/import_ou_files/
-            - name: {{ .Release.Name }}-conf
+            - name: {{ .Chart.Name }}-conf
               mountPath: /sysvol/conf/service_conf
-            - name: {{ .Release.Name }}-mount-secret
+            - name: {{ .Chart.Name }}-mount-secret
               mountPath: /sysvol/conf/secret_conf
             - name: tmp-volume
               mountPath: /tmp
@@ -146,9 +146,9 @@ spec:
           hostPath:
             path: /sysvol/import_ou_files/
             type: DirectoryOrCreate
-        - name: {{ .Release.Name }}-conf
+        - name: {{ .Chart.Name }}-conf
           configMap:
-            name: {{ .Release.Name }}-conf
+            name: {{ .Chart.Name }}-conf
             items:
             - key: language.conf
               path: language.conf
@@ -164,9 +164,9 @@ spec:
               path: dm_svc.conf
             - key: mq_config.yaml
               path: mq_config.yaml
-        - name: {{ .Release.Name }}-mount-secret
+        - name: {{ .Chart.Name }}-mount-secret
           secret:
-            secretName: {{ .Release.Name }}-mount-secret
+            secretName: {{ .Chart.Name }}-mount-secret
             items:
             - key: secret.conf
               path: secret.conf
@@ -184,4 +184,3 @@ spec:
          options:
            - name: single-request-reopen
            - name: use-vc
-

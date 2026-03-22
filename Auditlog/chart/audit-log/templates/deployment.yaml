@@ -5,13 +5,13 @@ apiVersion: extensions/v1beta1
 {{- end }}
 kind: Deployment
 metadata:
-  name: {{ .Release.Name }}
-  namespace: {{ .Values.namespace }}
+  name: {{ .Chart.Name }}
+  namespace: {{ .Release.Namespace }}
 spec:
   selector:
     matchLabels:
-      app: {{ .Release.Name }}
-  replicas: {{ .Values.replicaCount }}
+      app: {{ .Chart.Name }}
+  replicas: {{ include "mergedGlobalValues.replicaCount" . }}
   strategy:
     rollingUpdate:
       maxSurge: 1
@@ -22,7 +22,7 @@ spec:
       annotations:
         checksum/configmap: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
       labels:
-        app: {{ .Release.Name }}
+        app: {{ .Chart.Name }}
     spec:
       serviceAccountName: {{ template "audit-log.serviceAccountName" . }}
       {{- with .Values.securityContext }}
@@ -41,19 +41,19 @@ spec:
                   - key: app
                     operator: In
                     values:
-                      - {{ .Release.Name }}
+                      - {{ .Chart.Name }}
               topologyKey: "kubernetes.io/hostname"
       containers:
-        - name: {{ .Release.Name }}
-          image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        - name: {{ .Chart.Name }}
+          image: {{ include "mergedGlobalValues.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           securityContext:
             readOnlyRootFilesystem: true
           envFrom:
             - configMapRef:
-                name: {{ .Release.Name }}-yaml
+                name: {{ .Chart.Name }}-yaml
             - secretRef:
-                name: {{ .Release.Name }}-secret-env
+                name: {{ .Chart.Name }}-secret-env
           env:
             {{- if .Values.service.logger}}
             - name: LOGOUT
@@ -149,37 +149,37 @@ spec:
       volumes:
         - name: mq-config-yaml
           configMap:
-            name: {{ .Release.Name }}-yaml
+            name: {{ .Chart.Name }}-yaml
         - name: log-strategy-yaml
           configMap:
-            name: {{ .Release.Name }}-yaml
+            name: {{ .Chart.Name }}-yaml
             items:
               - key: log_strategy.yaml
                 path: log_strategy.yaml
         - name: log-dump-config-yaml
           configMap:
-            name: {{ .Release.Name }}-yaml
+            name: {{ .Chart.Name }}-yaml
             items:
               - key: log_dump_config.yaml
                 path: log_dump_config.yaml
         - name: operation-log-schema
           configMap:
-            name: {{ .Release.Name }}-oprlogschema-yaml
+            name: {{ .Chart.Name }}-oprlogschema-yaml
         - name: dbrw-yaml
           secret:
-            secretName: {{ .Release.Name }}-secret
+            secretName: {{ .Chart.Name }}-secret
             items:
               - key: dbrw.yaml
                 path: dbrw.yaml
         - name: redis-yaml
           secret:
-            secretName: {{ .Release.Name }}-secret
+            secretName: {{ .Chart.Name }}-secret
             items:
               - key: redis.yaml
                 path: redis.yaml
         - name: cm-yaml
           configMap:
-            name: {{ .Release.Name }}-yaml
+            name: {{ .Chart.Name }}-yaml
             items:
               - key: log_config.yaml
                 path: log_config.yaml
@@ -191,7 +191,7 @@ spec:
                 path: self_server_config.yaml
         - name: secret-yaml
           secret:
-            secretName: {{ .Release.Name }}-secret
+            secretName: {{ .Chart.Name }}-secret
             items:
               - key: opensearch.yaml
                 path: opensearch.yaml
@@ -201,4 +201,3 @@ spec:
         options:
           - name: single-request-reopen
           - name: use-vc
-

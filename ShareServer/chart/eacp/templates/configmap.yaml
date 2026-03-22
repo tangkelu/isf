@@ -1,8 +1,11 @@
+{{- $env := include "mergedGlobalValues.env" . | fromYaml -}}
+{{- $depServices := include "mergedGlobalValues.depServices" . | fromYaml -}}
+{{- $accessAddress := include "mergedGlobalValues.accessAddress" . | fromYaml -}}
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: {{ .Release.Name }}-conf
-  namespace: {{ .Values.namespace }}
+  name: {{ .Chart.Name }}-conf
+  namespace: {{ .Release.Namespace }}
 data:
   service_access.conf: |
     [user-management]
